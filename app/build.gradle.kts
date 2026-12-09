@@ -23,6 +23,9 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
+            // Temporary installable test signing: Gradle applies APK Signature Scheme v2/v3
+            // and zipalign automatically. Replace with a private release key before store publishing.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
