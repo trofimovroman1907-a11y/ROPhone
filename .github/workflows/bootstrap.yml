@@ -79,21 +79,14 @@ jobs:
                                   'implementation("androidx.compose.animation:animation")\n    implementation("androidx.compose.ui:ui")')
           gradle_file.write_text(text)
 
-          workflow = Path(".github/workflows/android-build.yml")
-          text = workflow.read_text()
-          text = text.replace("android-actions/setup-android@v3", "android-actions/setup-android@v4")
-          text = text.replace("platforms;android-37", "platforms;android-36")
-          if 'packages: "platform-tools"' not in text:
-              text = text.replace("uses: android-actions/setup-android@v4",
-                                  'uses: android-actions/setup-android@v4\n        with:\n          packages: "platform-tools"')
-          workflow.write_text(text)
-
           readme = Path("README.md")
           text = readme.read_text().replace("Android 17 SDK (API 37)", "Android 16 SDK (API 36)")
           readme.write_text(text)
           PY
 
-          rm -f .rophone_source_* .github/workflows/bootstrap.yml SOURCE_ARCHIVE_DIAGNOSTICS.txt
+          # The bootstrap token can publish application source but cannot create or
+          # update GitHub Actions workflow files. Add android-build.yml separately.
+          rm -f .rophone_source_* .github/workflows/bootstrap.yml .github/workflows/android-build.yml SOURCE_ARCHIVE_DIAGNOSTICS.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
