@@ -7,8 +7,6 @@ ad5c4b71e8b4ed415e1ed39dc0151c8a047e7b6bc0061452ad52ffaf3a66e222  .rophone_sourc
 f48a3e6db06b21b8eb930e276b3ceff5b67bd178fde65568958e3cfe55126769  .rophone_source_03
 4988189880c34be658fdd55ec4813e3a93e02bb708ab5f18b6a082759ad8625a  .rophone_source_04
 b4324b705d9ea1a0ab9c24c6f1cc5e5f4e80d15c4cb9ef916383a82b746d5b56  .rophone_source_05
-e4ca314fed533e7dad20ad6c1c50b9171ffe1026f3a3ae43dc5188bfea31fda3  .rophone_source_06_00
-e74b29470148947ab0091fdffa37a6e695329f94f2b302a941580567e0877243  .rophone_source_06_01
 64348730b6585dd052e986b76a52f79ec6255c8850ab280c9888a06a024193bb  .rophone_source_06_02_00
 5e8de2a2fbc3b28860bfcff589437f7cebbbda6c6ca3b5298b9a68ca36120f29  .rophone_source_06_02_01
 451f28bf82627a2a748b13a4c42dd8099a144c1bec9c5ad47540f84e9c97b837  .rophone_source_06_02_02
@@ -18,11 +16,7 @@ e6cb4abf7a43706278cf51cb67a5d7d540ec6b09ac3ba7026636d3249def976d  .rophone_sourc
 7b3c15c6dbccce3ab7aac81e7495676285f20ed0abb3251e25320f47b4d5704a  .rophone_source_06_02_06
 30fe6bea27c3fd7c691d489b9fef263dd05ff19e4f1a16afb539b942cf88c5b4  .rophone_source_06_02_07
 95dd2c746935a12c702da8357fa4274e4010d28c0cf9bdfdb49b4a23c94879b9  .rophone_source_06_02_08
-Encoded byte count: 49308
-Decoded byte count: 36980
-xz: /tmp/rophone-source.tar.xz: Compressed data is corrupt
-xz_result=1
-xz: (stdin): Compressed data is corrupt
-tar: Unexpected EOF in archive
-tar: Error is not recoverable: exiting now
-tar_result=2
+Encoded byte count: 45308
+Decoded byte count: 33980
+xz_result=0
+tar_result=0
