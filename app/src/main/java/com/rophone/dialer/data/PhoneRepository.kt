@@ -256,7 +256,7 @@ class PhoneRepository(private val context: Context) {
         blockedPreferences.edit().putStringSet("numbers", updated).apply()
     }
 
-    fun themeMode(): String = preferences.getString("theme_mode", "system") ?: "system"
+    fun themeMode(): String = preferences.getString("theme_mode", "dark") ?: "dark"
     fun setThemeMode(mode: String) { preferences.edit().putString("theme_mode", mode).apply() }
 
     companion object {
