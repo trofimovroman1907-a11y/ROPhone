@@ -48,6 +48,8 @@ fun ROPhoneSettings(
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     isCallScreeningApp: Boolean,
+    isDefaultDialer: Boolean = false,
+    onRequestDialerRole: () -> Unit = {},
     blockedNumbers: List<String>,
     showBlockList: Boolean,
     onShowBlockList: (Boolean) -> Unit,
@@ -67,6 +69,20 @@ fun ROPhoneSettings(
         }
 
         if (!showBlockList) {
+            SettingsCard(title = "Приложение телефона", icon = { Icon(Icons.Default.Security, null) }) {
+                Text(
+                    if (isDefaultDialer)
+                        "ROPhone сейчас используется как основное приложение телефона."
+                    else
+                        "Чтобы Android открывал собственный экран ROPhone при обычных звонках, назначь приложение телефоном по умолчанию. Это можно сделать и позже.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onRequestDialerRole, enabled = !isDefaultDialer) {
+                    Text(if (isDefaultDialer) "Уже назначено" else "Назначить ROPhone")
+                }
+            }
+
             SettingsCard(title = "Оформление", icon = { Icon(Icons.Default.Tune, null) }) {
                 Text("Тема приложения", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
