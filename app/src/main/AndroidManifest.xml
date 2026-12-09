@@ -11,7 +11,7 @@
         android:name=".ROPhoneApplication"
         android:allowBackup="false"
         android:icon="@drawable/rophonelogo"
-        android:label="ROPhone"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:theme="@style/Theme.ROPhone"
         android:usesCleartextTraffic="false">
