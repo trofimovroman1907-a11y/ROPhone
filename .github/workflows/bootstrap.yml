@@ -44,11 +44,28 @@ jobs:
           tar -tJf /tmp/rophone-source.tar.xz >/dev/null
           tar -xJf /tmp/rophone-source.tar.xz -C .
 
-          # API 36 is the available stable Android platform in this build environment.
-          sed -i 's/compileSdk = 37/compileSdk = 36/' app/build.gradle.kts
-          sed -i 's/platforms;android-37/platforms;android-36/g' .github/workflows/android-build.yml
-          sed -i '/implementation(composeBom)/a\    implementation("androidx.compose.animation:animation")' app/build.gradle.kts
-          sed -i 's/Android 17 SDK (API 37)/Android 16 SDK (API 36)/' README.md
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle_file = Path("app/build.gradle.kts")
+          text = gradle_file.read_text()
+          text = text.replace("compileSdk = 37", "compileSdk = 36")
+          if 'implementation("androidx.compose.animation:animation")' not in text:
+              text = text.replace('implementation("androidx.compose.ui:ui")',
+                                  'implementation("androidx.compose.animation:animation")\n    implementation("androidx.compose.ui:ui")')
+          gradle_file.write_text(text)
+
+          workflow = Path(".github/workflows/android-build.yml")
+          text = workflow.read_text()
+          text = text.replace("android-actions/setup-android@v3", "android-actions/setup-android@v4")
+          text = text.replace("platforms;android-37", "platforms;android-36")
+          text = text.replace("uses: android-actions/setup-android@v4",
+                              'uses: android-actions/setup-android@v4\n        with:\n          packages: "platform-tools"')
+          workflow.write_text(text)
+
+          readme = Path("README.md")
+          text = readme.read_text().replace("Android 17 SDK (API 37)", "Android 16 SDK (API 36)")
+          readme.write_text(text)
+          PY
 
           rm -f .rophone_source_* .github/workflows/bootstrap.yml
           git config user.name "github-actions[bot]"
