@@ -324,6 +324,7 @@ fun PremiumPhoneHomeScreen(
                         isCallScreeningApp = isCallScreeningApp,
                         isDefaultDialer = isDefaultDialer,
                         onRequestDialerRole = onRequestDialerRole,
+                        onRequestPermissions = onRequestPermissions,
                         blockedNumbers = blocked,
                         showBlockList = showBlockList,
                         onShowBlockList = { showBlockList = it },
