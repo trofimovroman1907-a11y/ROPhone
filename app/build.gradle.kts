@@ -13,6 +13,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0-alpha01"
+        manifestPlaceholders["appLabel"] = "ROPhone"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -38,6 +39,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
+            manifestPlaceholders["appLabel"] = "ROPhone Preview"
         }
     }
 
