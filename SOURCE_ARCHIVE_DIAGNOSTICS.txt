@@ -4,12 +4,13 @@ Chunk checksums:
 f48a3e6db06b21b8eb930e276b3ceff5b67bd178fde65568958e3cfe55126769  .rophone_source_03
 4988189880c34be658fdd55ec4813e3a93e02bb708ab5f18b6a082759ad8625a  .rophone_source_04
 b4324b705d9ea1a0ab9c24c6f1cc5e5f4e80d15c4cb9ef916383a82b746d5b56  .rophone_source_05
-24c1630c2300168558ecd14c6f48ba24738aec64f09cfa760e4f2f7d84a34fb4  .rophone_source_06
-Encoded byte count: 45000
-Decoded byte count: 33750
-xz: /tmp/rophone-source.tar.xz: Unexpected end of input
+a680264a37eb87ee1347e66fe7c95b83e89fd194138ecf4419918ce52eae3c26  .rophone_source_06
+Encoded byte count: 45616
+Decoded byte count: 34210
+xz: /tmp/rophone-source.tar.xz: Compressed data is corrupt
 xz_result=1
-xz: (stdin): Unexpected end of input
-tar: Unexpected EOF in archive
+xz: (stdin): Compressed data is corrupt
+tar: Skipping to next header
+tar: Child returned status 1
 tar: Error is not recoverable: exiting now
 tar_result=2
