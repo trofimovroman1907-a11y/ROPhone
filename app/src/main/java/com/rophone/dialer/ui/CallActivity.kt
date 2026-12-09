@@ -90,6 +90,7 @@ private fun CallScreen(
     onFinish: () -> Unit
 ) {
     val call by PhoneCallStore.currentCall.collectAsState()
+    val callRevision by PhoneCallStore.callRevision.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var muted by remember { mutableStateOf(false) }
@@ -103,7 +104,7 @@ private fun CallScreen(
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var fallbackConnectedAt by remember(call) { mutableLongStateOf(0L) }
 
-    val callState = call?.state
+    val callState = remember(call, callRevision) { call?.state }
     LaunchedEffect(callState, call) {
         if (callState == Call.STATE_ACTIVE && fallbackConnectedAt == 0L) {
             fallbackConnectedAt = System.currentTimeMillis()
