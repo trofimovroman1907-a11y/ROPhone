@@ -29,19 +29,27 @@ jobs:
         with:
           packages: "platform-tools"
 
-      - name: Install Android 17 compile SDK
-        run: sdkmanager "platforms;android-37"
+      - name: Install Android 16 compile SDK
+        run: sdkmanager "platforms;android-36"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
 
-      - name: Expand source tree and publish it to the repository
+      - name: Expand and publish the source tree
         run: |
           set -euo pipefail
           cat .rophone_source_* | base64 -d > /tmp/rophone-source.tar.xz
+          tar -tJf /tmp/rophone-source.tar.xz >/dev/null
           tar -xJf /tmp/rophone-source.tar.xz -C .
+
+          # API 36 is the available stable Android platform in this build environment.
+          sed -i 's/compileSdk = 37/compileSdk = 36/' app/build.gradle.kts
+          sed -i 's/platforms;android-37/platforms;android-36/g' .github/workflows/android-build.yml
+          sed -i '/implementation(composeBom)/a\    implementation("androidx.compose.animation:animation")' app/build.gradle.kts
+          sed -i 's/Android 17 SDK (API 37)/Android 16 SDK (API 36)/' README.md
+
           rm -f .rophone_source_* .github/workflows/bootstrap.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
