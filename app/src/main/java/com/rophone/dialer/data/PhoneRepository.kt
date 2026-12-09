@@ -4,10 +4,9 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.CallLog
+import android.content.ContentProviderOperation
 import android.provider.ContactsContract
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
@@ -18,13 +17,16 @@ class PhoneRepository(private val context: Context) {
     private val telecom: TelecomManager? = context.getSystemService(TelecomManager::class.java)
     private val preferences = context.getSharedPreferences("rophone_preferences", Context.MODE_PRIVATE)
     private val blockedPreferences = context.getSharedPreferences("rophone_blocked", Context.MODE_PRIVATE)
+    private val localCallHistory = LocalCallHistory(context)
 
     fun hasPermission(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     fun hasContactsPermission(): Boolean = hasPermission(Manifest.permission.READ_CONTACTS)
-    fun hasCallLogPermission(): Boolean = hasPermission(Manifest.permission.READ_CALL_LOG)
     fun hasPhoneStatePermission(): Boolean = hasPermission(Manifest.permission.READ_PHONE_STATE)
+
+    fun loadCallHistory(): List<CallLogItem> = localCallHistory.loadAll()
+    fun deleteCallHistoryEntry(id: String): Boolean = localCallHistory.delete(id)
 
     fun loadContacts(): List<ContactItem> {
         if (!hasContactsPermission()) return emptyList()
@@ -67,48 +69,6 @@ class PhoneRepository(private val context: Context) {
         } catch (_: SecurityException) {
             return emptyList()
         } catch (_: IllegalArgumentException) {
-            return emptyList()
-        }
-        return result
-    }
-
-    fun loadCallLog(): List<CallLogItem> {
-        if (!hasCallLogPermission()) return emptyList()
-        val result = mutableListOf<CallLogItem>()
-        val projection = arrayOf(
-            CallLog.Calls._ID,
-            CallLog.Calls.NUMBER,
-            CallLog.Calls.CACHED_NAME,
-            CallLog.Calls.TYPE,
-            CallLog.Calls.DATE,
-            CallLog.Calls.DURATION
-        )
-        try {
-            resolver.query(
-                CallLog.Calls.CONTENT_URI,
-                projection,
-                null,
-                null,
-                "${CallLog.Calls.DATE} DESC"
-            )?.use { cursor ->
-                val idColumn = cursor.getColumnIndexOrThrow(CallLog.Calls._ID)
-                val numberColumn = cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)
-                val nameColumn = cursor.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)
-                val typeColumn = cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE)
-                val dateColumn = cursor.getColumnIndexOrThrow(CallLog.Calls.DATE)
-                val durationColumn = cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION)
-                while (cursor.moveToNext()) {
-                    result += CallLogItem(
-                        id = cursor.getString(idColumn),
-                        number = cursor.getString(numberColumn).orEmpty(),
-                        cachedName = cursor.getString(nameColumn),
-                        type = cursor.getInt(typeColumn),
-                        dateMillis = cursor.getLong(dateColumn),
-                        durationSeconds = cursor.getLong(durationColumn)
-                    )
-                }
-            }
-        } catch (_: SecurityException) {
             return emptyList()
         }
         return result
@@ -161,13 +121,91 @@ class PhoneRepository(private val context: Context) {
         }
     }
 
-    fun addContact(context: Context) {
-        context.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
-    }
+    fun saveContact(contactId: String?, name: String, number: String): Boolean {
+        if (!hasPermission(Manifest.permission.WRITE_CONTACTS) ||
+            !hasPermission(Manifest.permission.READ_CONTACTS)
+        ) return false
 
-    fun editContact(context: Context, contactId: String) {
-        val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId.toLong())
-        context.startActivity(Intent(Intent.ACTION_EDIT).setDataAndType(uri, ContactsContract.Contacts.CONTENT_ITEM_TYPE))
+        val cleanName = name.trim()
+        val cleanNumber = number.trim()
+        if (cleanName.isBlank() || cleanNumber.isBlank()) return false
+
+        return try {
+            if (contactId.isNullOrBlank()) {
+                val operations = arrayListOf(
+                    ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                        .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                        .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                        .build(),
+                    ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, cleanName)
+                        .build(),
+                    ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, cleanNumber)
+                        .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                        .build()
+                )
+                resolver.applyBatch(ContactsContract.AUTHORITY, operations)
+            } else {
+                val rawId = resolver.query(
+                    ContactsContract.RawContacts.CONTENT_URI,
+                    arrayOf(ContactsContract.RawContacts._ID),
+                    "${ContactsContract.RawContacts.CONTACT_ID}=?",
+                    arrayOf(contactId),
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: return false
+
+                val nameValues = ContentValues().apply {
+                    put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                    put(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, cleanName)
+                }
+                val nameUpdated = resolver.update(
+                    ContactsContract.Data.CONTENT_URI,
+                    nameValues,
+                    "${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+                    arrayOf(rawId, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                )
+                if (nameUpdated == 0) {
+                    nameValues.put(ContactsContract.Data.RAW_CONTACT_ID, rawId)
+                    resolver.insert(ContactsContract.Data.CONTENT_URI, nameValues)
+                }
+
+                val phoneValues = ContentValues().apply {
+                    put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                    put(ContactsContract.CommonDataKinds.Phone.NUMBER, cleanNumber)
+                    put(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                }
+                val phoneId = resolver.query(
+                    ContactsContract.Data.CONTENT_URI,
+                    arrayOf(ContactsContract.Data._ID),
+                    "${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+                    arrayOf(rawId, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE),
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+                if (phoneId != null) {
+                    resolver.update(
+                        ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, phoneId.toLong()),
+                        phoneValues,
+                        null,
+                        null
+                    )
+                } else {
+                    phoneValues.put(ContactsContract.Data.RAW_CONTACT_ID, rawId)
+                    resolver.insert(ContactsContract.Data.CONTENT_URI, phoneValues)
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun deleteContact(contactId: String): Boolean {
@@ -193,15 +231,6 @@ class PhoneRepository(private val context: Context) {
                 null,
                 null
             ) > 0
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    fun deleteCallLogEntry(id: String): Boolean {
-        if (!hasPermission(Manifest.permission.WRITE_CALL_LOG)) return false
-        return try {
-            resolver.delete(ContentUris.withAppendedId(CallLog.Calls.CONTENT_URI, id.toLong()), null, null) > 0
         } catch (_: Exception) {
             false
         }

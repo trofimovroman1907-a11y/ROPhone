@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.Manifest
 import android.provider.CallLog
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -123,23 +124,62 @@ fun ROPhoneRoot(
     onRequestDialerRole: () -> Unit,
     onRequestScreeningRole: () -> Unit
 ) {
-    var themeMode by remember { mutableStateOf(repository.themeMode()) }
-    ROPhoneTheme(themeMode) {
-        PhoneHomeScreen(
-            repository = repository,
-            refreshKey = refreshKey,
-            initialDialNumber = initialDialNumber,
-            isDefaultDialer = isDefaultDialer,
-            isCallScreeningApp = isCallScreeningApp,
-            themeMode = themeMode,
-            onThemeModeChange = {
-                themeMode = it
-                repository.setThemeMode(it)
-            },
-            onRequestPermissions = onRequestPermissions,
-            onRequestDialerRole = onRequestDialerRole,
-            onRequestScreeningRole = onRequestScreeningRole
-        )
+    val context = LocalContext.current
+    var setupComplete by remember {
+        mutableStateOf(context.getSharedPreferences("rophone_setup", android.content.Context.MODE_PRIVATE)
+            .getBoolean("setup_complete", false))
+    }
+    var setupStage by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+
+    val hasContacts = repository.hasPermission(android.Manifest.permission.READ_CONTACTS)
+    val hasWriteContacts = repository.hasPermission(android.Manifest.permission.WRITE_CONTACTS)
+    val hasPhoneState = repository.hasPermission(android.Manifest.permission.READ_PHONE_STATE)
+    val hasCallPermission = repository.hasPermission(android.Manifest.permission.CALL_PHONE)
+    val allPermissionsGranted = hasContacts && hasWriteContacts && hasPhoneState && hasCallPermission
+
+    LaunchedEffect(isDefaultDialer, setupComplete, setupStage) {
+        if (setupComplete && !isDefaultDialer) {
+            setupComplete = false
+            setupStage = 1
+        } else if (isDefaultDialer && !setupComplete && setupStage == 1) {
+            setupStage = 2
+        }
+    }
+    LaunchedEffect(allPermissionsGranted, setupComplete, setupStage) {
+        if (allPermissionsGranted && !setupComplete && setupStage == 2) {
+            setupStage = 3
+        }
+    }
+
+    ROPhoneTheme(repository.themeMode()) {
+        if (!setupComplete) {
+            ROPhoneSetupWizard(
+                stage = setupStage,
+                isDefaultDialer = isDefaultDialer,
+                hasContacts = hasContacts,
+                hasWriteContacts = hasWriteContacts,
+                hasPhoneState = hasPhoneState,
+                hasCallPermission = hasCallPermission,
+                onStageChange = { setupStage = it },
+                onRequestPermissions = onRequestPermissions,
+                onRequestDialerRole = onRequestDialerRole,
+                onComplete = {
+                    context.getSharedPreferences("rophone_setup", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("setup_complete", true).apply()
+                    setupComplete = true
+                }
+            )
+        } else {
+            PhoneHomeScreen(
+                repository = repository,
+                refreshKey = refreshKey,
+                initialDialNumber = initialDialNumber,
+                isCallScreeningApp = isCallScreeningApp,
+                themeMode = repository.themeMode(),
+                onThemeModeChange = repository::setThemeMode,
+                onRequestScreeningRole = onRequestScreeningRole
+            )
+        }
     }
 }
 
@@ -149,12 +189,9 @@ private fun PhoneHomeScreen(
     repository: PhoneRepository,
     refreshKey: Int,
     initialDialNumber: String,
-    isDefaultDialer: Boolean,
     isCallScreeningApp: Boolean,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
-    onRequestPermissions: () -> Unit,
-    onRequestDialerRole: () -> Unit,
     onRequestScreeningRole: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HomeTab.RECENTS) }
@@ -168,12 +205,11 @@ private fun PhoneHomeScreen(
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var showBlockList by rememberSaveable { mutableStateOf(false) }
 
-    val contacts = remember(refreshKey) { repository.loadContacts() }
-    val calls = remember(refreshKey) { repository.loadCallLog() }
+    var contacts by remember(refreshKey) { mutableStateOf(repository.loadContacts()) }
+    var calls by remember(refreshKey) { mutableStateOf(repository.loadCallHistory()) }
     var blocked by remember(refreshKey) { mutableStateOf(repository.blockedNumbers().toList().sorted()) }
     val canReadContacts = repository.hasContactsPermission()
-    val canReadCalls = repository.hasCallLogPermission()
-    val canReadPhoneState = repository.hasPhoneStatePermission()
+    var contactEditor by remember { mutableStateOf<ContactEditDraft?>(null) }
 
     fun beginCall(rawNumber: String) {
         val clean = rawNumber.trim()
@@ -270,24 +306,11 @@ private fun PhoneHomeScreen(
                     onBack = { settingsOpen = false }
                 )
             } else {
-                if (!isDefaultDialer) {
-                    InfoCard(
-                        title = "Сделать ROPhone приложением телефона",
-                        body = "Это необходимо, чтобы показывать собственный экран входящего и текущего звонка.",
-                        actionLabel = "Назначить по умолчанию",
-                        onAction = onRequestDialerRole
-                    )
-                }
-                if (!canReadContacts || !canReadCalls || !canReadPhoneState) {
-                    InfoCard(
-                        title = "Разрешения телефона",
-                        body = "Нужны разрешения на контакты, журнал звонков и информацию о SIM-картах. Android запросит их отдельно.",
-                        actionLabel = "Выдать разрешения",
-                        onAction = onRequestPermissions
-                    )
-                }
-
-                AnimatedContent(targetState = selectedTab, label = "home-tabs") { tab ->
+                AnimatedContent(
+                    targetState = selectedTab,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    label = "home-tabs"
+                ) { tab ->
                     when (tab) {
                         HomeTab.RECENTS -> {
                             Column(Modifier.fillMaxSize()) {
@@ -312,9 +335,13 @@ private fun PhoneHomeScreen(
                                     }
                                     matchesQuery && matchesFilter
                                 }
-                                if (!canReadCalls) EmptyState("Журнал звонков появится после выдачи разрешения")
-                                else if (visibleCalls.isEmpty()) EmptyState("Здесь пока нет звонков")
-                                else LazyColumn(contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (visibleCalls.isEmpty()) {
+                                    EmptyState("Здесь пока нет звонков")
+                                } else LazyColumn(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentPadding = PaddingValues(bottom = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     items(visibleCalls, key = { it.id }) { call ->
                                         CallLogRow(
                                             item = call,
@@ -327,8 +354,9 @@ private fun PhoneHomeScreen(
                                                 toastMessage = if (repository.isBlocked(call.number)) "Номер заблокирован" else "Номер разблокирован"
                                             },
                                             onDelete = {
-                                                val ok = repository.deleteCallLogEntry(call.id)
-                                                toastMessage = if (ok) "Запись удалена" else "Не удалось удалить запись. Проверьте разрешение."
+                                                val ok = repository.deleteCallHistoryEntry(call.id)
+                                                if (ok) calls = repository.loadCallHistory()
+                                                toastMessage = if (ok) "Запись удалена" else "Не удалось удалить запись."
                                             }
                                         )
                                     }
@@ -346,7 +374,9 @@ private fun PhoneHomeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(if (tab == HomeTab.FAVORITES) "Избранное" else "Все контакты", fontWeight = FontWeight.SemiBold)
-                                    OutlinedButton(onClick = { repository.addContact(context) }) {
+                                    OutlinedButton(onClick = {
+                                        contactEditor = ContactEditDraft(null, "", "")
+                                    }) {
                                         Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("Добавить")
@@ -358,7 +388,11 @@ private fun PhoneHomeScreen(
                                 }
                                 if (!canReadContacts) EmptyState("Контакты появятся после выдачи разрешения")
                                 else if (visibleContacts.isEmpty()) EmptyState(if (tab == HomeTab.FAVORITES) "Добавь контакты в избранное" else "Контакты не найдены")
-                                else LazyColumn(contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                else LazyColumn(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentPadding = PaddingValues(bottom = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     items(visibleContacts, key = { "${it.id}-${it.number}" }) { contact ->
                                         ContactRow(
                                             contact = contact,
@@ -366,6 +400,7 @@ private fun PhoneHomeScreen(
                                             onCall = { beginCall(contact.number) },
                                             onStar = {
                                                 val ok = repository.toggleStar(contact.id, !contact.starred)
+                                                contacts = repository.loadContacts()
                                                 toastMessage = if (ok) "Избранное обновлено" else "Не удалось изменить избранное. Проверьте разрешения."
                                             },
                                             onBlock = {
@@ -374,9 +409,10 @@ private fun PhoneHomeScreen(
                                                 blocked = repository.blockedNumbers().toList().sorted()
                                                 toastMessage = if (repository.isBlocked(contact.number)) "Номер заблокирован" else "Номер разблокирован"
                                             },
-                                            onEdit = { repository.editContact(context, contact.id) },
+                                            onEdit = { contactEditor = ContactEditDraft(contact.id, contact.name, contact.number) },
                                             onDelete = {
                                                 val ok = repository.deleteContact(contact.id)
+                                                if (ok) contacts = repository.loadContacts()
                                                 toastMessage = if (ok) "Контакт удалён" else "Не удалось удалить контакт. Проверьте разрешения."
                                             }
                                         )
@@ -395,6 +431,19 @@ private fun PhoneHomeScreen(
                 }
             }
         }
+    }
+
+    contactEditor?.let { draft ->
+        ContactEditorDialog(
+            initial = draft,
+            onDismiss = { contactEditor = null },
+            onSave = { name, numberValue ->
+                val ok = repository.saveContact(draft.id, name, numberValue)
+                if (ok) contacts = repository.loadContacts()
+                toastMessage = if (ok) "Контакт сохранён" else "Не удалось сохранить контакт. Проверьте разрешения."
+                contactEditor = null
+            }
+        )
     }
 
     if (showSimDialog) {
@@ -631,6 +680,48 @@ private fun ContactRow(
             }
         }
     }
+}
+
+private data class ContactEditDraft(val id: String?, val name: String, val number: String)
+
+@Composable
+private fun ContactEditorDialog(
+    initial: ContactEditDraft,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit
+) {
+    var name by remember(initial) { mutableStateOf(initial.name) }
+    var number by remember(initial) { mutableStateOf(initial.number) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.id == null) "Новый контакт" else "Изменить контакт") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Имя") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = number,
+                    onValueChange = { number = it },
+                    label = { Text("Номер телефона") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && number.isNotBlank(),
+                onClick = { onSave(name.trim(), number.trim()) }
+            ) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
 }
 
 @Composable
