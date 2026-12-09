@@ -37,10 +37,15 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
-      - name: Expand and publish the source tree
+      - name: Verify and expand source archive
         run: |
           set -euo pipefail
-          cat .rophone_source_* | base64 -d > /tmp/rophone-source.tar.xz
+          echo "Source chunk integrity:"
+          for f in .rophone_source_*; do sha256sum "$f"; done
+          cat .rophone_source_* > /tmp/rophone-source.b64
+          wc -c /tmp/rophone-source.b64
+          base64 -d /tmp/rophone-source.b64 > /tmp/rophone-source.tar.xz
+          xz -t /tmp/rophone-source.tar.xz
           tar -tJf /tmp/rophone-source.tar.xz >/dev/null
           tar -xJf /tmp/rophone-source.tar.xz -C .
 
