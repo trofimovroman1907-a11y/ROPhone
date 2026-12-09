@@ -33,6 +33,12 @@ android {
                 "proguard-rules.pro"
             )
         }
+        preview {
+            // Small, optimized side-by-side test build that does not replace the installed app.
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+        }
     }
 
     compileOptions {
