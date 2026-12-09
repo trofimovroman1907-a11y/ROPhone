@@ -8,7 +8,7 @@ internal fun formatCallDuration(durationMillis: Long): String {
     val minutes = (totalSeconds % 3_600L) / 60L
     val seconds = totalSeconds % 60L
     return if (hours > 0L) {
-        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+        String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
     } else {
         String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
     }
