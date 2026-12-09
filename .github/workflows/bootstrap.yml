@@ -37,23 +37,43 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
-      - name: Verify and expand source archive
+      - name: Verify source archive and publish diagnostics
+        run: |
+          set +e
+          {
+            echo "Chunk checksums:"
+            for f in .rophone_source_*; do sha256sum "$f"; done
+            cat .rophone_source_* > /tmp/rophone-source.b64
+            echo "Encoded byte count: $(wc -c < /tmp/rophone-source.b64)"
+            base64 -d /tmp/rophone-source.b64 > /tmp/rophone-source.tar.xz
+            echo "Decoded byte count: $(wc -c < /tmp/rophone-source.tar.xz)"
+            xz -t /tmp/rophone-source.tar.xz
+            echo "xz_result=$?"
+            tar -tJf /tmp/rophone-source.tar.xz >/dev/null
+            echo "tar_result=$?"
+          } > SOURCE_ARCHIVE_DIAGNOSTICS.txt 2>&1
+
+          cat SOURCE_ARCHIVE_DIAGNOSTICS.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add SOURCE_ARCHIVE_DIAGNOSTICS.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Record source archive integrity diagnostics [skip ci]"
+            git push origin HEAD:main
+          fi
+
+          grep -q "xz_result=0" SOURCE_ARCHIVE_DIAGNOSTICS.txt || exit 1
+          grep -q "tar_result=0" SOURCE_ARCHIVE_DIAGNOSTICS.txt || exit 1
+
+      - name: Expand and publish source tree
         run: |
           set -euo pipefail
-          echo "Source chunk integrity:"
-          for f in .rophone_source_*; do sha256sum "$f"; done
-          cat .rophone_source_* > /tmp/rophone-source.b64
-          wc -c /tmp/rophone-source.b64
-          base64 -d /tmp/rophone-source.b64 > /tmp/rophone-source.tar.xz
-          xz -t /tmp/rophone-source.tar.xz
-          tar -tJf /tmp/rophone-source.tar.xz >/dev/null
           tar -xJf /tmp/rophone-source.tar.xz -C .
 
           python3 - <<'PY'
           from pathlib import Path
           gradle_file = Path("app/build.gradle.kts")
-          text = gradle_file.read_text()
-          text = text.replace("compileSdk = 37", "compileSdk = 36")
+          text = gradle_file.read_text().replace("compileSdk = 37", "compileSdk = 36")
           if 'implementation("androidx.compose.animation:animation")' not in text:
               text = text.replace('implementation("androidx.compose.ui:ui")',
                                   'implementation("androidx.compose.animation:animation")\n    implementation("androidx.compose.ui:ui")')
@@ -63,8 +83,9 @@ jobs:
           text = workflow.read_text()
           text = text.replace("android-actions/setup-android@v3", "android-actions/setup-android@v4")
           text = text.replace("platforms;android-37", "platforms;android-36")
-          text = text.replace("uses: android-actions/setup-android@v4",
-                              'uses: android-actions/setup-android@v4\n        with:\n          packages: "platform-tools"')
+          if 'packages: "platform-tools"' not in text:
+              text = text.replace("uses: android-actions/setup-android@v4",
+                                  'uses: android-actions/setup-android@v4\n        with:\n          packages: "platform-tools"')
           workflow.write_text(text)
 
           readme = Path("README.md")
@@ -72,7 +93,7 @@ jobs:
           readme.write_text(text)
           PY
 
-          rm -f .rophone_source_* .github/workflows/bootstrap.yml
+          rm -f .rophone_source_* .github/workflows/bootstrap.yml SOURCE_ARCHIVE_DIAGNOSTICS.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
