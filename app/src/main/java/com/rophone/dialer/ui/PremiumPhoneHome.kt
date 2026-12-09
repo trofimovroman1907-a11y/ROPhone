@@ -107,6 +107,7 @@ fun PremiumPhoneHomeScreen(
     onRequestScreeningRole: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(PremiumTab.HOME) }
+    var callFilter by rememberSaveable { mutableStateOf(CallFilter.ALL) }
     var homeSearch by rememberSaveable { mutableStateOf("") }
     var contactSearch by rememberSaveable { mutableStateOf("") }
     var historySearch by rememberSaveable { mutableStateOf("") }
@@ -270,11 +271,11 @@ fun PremiumPhoneHomeScreen(
                         calls = calls,
                         contacts = contacts,
                         repository = repository,
-                        filter = historyFilterState(),
+                        filter = callFilter,
                         query = historySearch,
                         showSearch = historySearchVisible,
                         onQueryChange = { historySearch = it },
-                        onFilterChange = { historyFilterState.value = it },
+                        onFilterChange = { callFilter = it },
                         onCall = ::beginCall,
                         onBlock = { phone ->
                             if (repository.isBlocked(phone)) repository.unblockNumber(phone) else repository.blockNumber(phone)
@@ -411,14 +412,6 @@ fun PremiumPhoneHomeScreen(
     }
 }
 
-private class FilterState {
-    var value by mutableStateOf(CallFilter.ALL)
-}
-@Composable
-private fun historyFilterState(): FilterState {
-    return remember { FilterState() }
-}
-
 @Composable
 private fun HomeDashboard(
     search: String,
@@ -510,7 +503,7 @@ private fun HistoryScreen(
     calls: List<CallLogItem>,
     contacts: List<ContactItem>,
     repository: PhoneRepository,
-    filter: FilterState,
+    filter: CallFilter,
     query: String,
     showSearch: Boolean,
     onQueryChange: (String) -> Unit,
@@ -522,7 +515,7 @@ private fun HistoryScreen(
     val visible = calls.sortedByDescending { it.dateMillis }.filter { call ->
         val matchesSearch = query.isBlank() ||
             call.number.contains(query, true) || call.cachedName.orEmpty().contains(query, true)
-        val matchesFilter = when (filter.value) {
+        val matchesFilter = when (filter) {
             CallFilter.ALL -> true
             CallFilter.INCOMING -> call.type == CallLog.Calls.INCOMING_TYPE
             CallFilter.OUTGOING -> call.type == CallLog.Calls.OUTGOING_TYPE
@@ -545,7 +538,7 @@ private fun HistoryScreen(
                 CallFilter.MISSED to "Пропущенные"
             ).forEach { (value, label) ->
                 FilterChip(
-                    selected = filter.value == value,
+                    selected = filter == value,
                     onClick = { onFilterChange(value) },
                     label = { Text(label, maxLines = 1) }
                 )
@@ -731,8 +724,8 @@ private fun PremiumBottomDock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            DockItem("Контакты", Icons.Default.Contacts, selected == PremiumTab.CONTACTS) { onSelect(PremiumTab.CONTACTS) }
-            DockItem("История", Icons.Default.History, selected == PremiumTab.HISTORY) { onSelect(PremiumTab.HISTORY) }
+            DockItem("Контакты", Icons.Default.Contacts, selected == PremiumTab.CONTACTS, modifier = Modifier.weight(1f)) { onSelect(PremiumTab.CONTACTS) }
+            DockItem("История", Icons.Default.History, selected == PremiumTab.HISTORY, modifier = Modifier.weight(1f)) { onSelect(PremiumTab.HISTORY) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Surface(
                     onClick = { onSelect(PremiumTab.KEYPAD) },
@@ -746,8 +739,8 @@ private fun PremiumBottomDock(
                     }
                 }
             }
-            DockItem("Клавиатура", Icons.Default.Dialpad, selected == PremiumTab.KEYPAD) { onSelect(PremiumTab.KEYPAD) }
-            DockItem("Настройки", Icons.Default.Settings, selected == PremiumTab.SETTINGS) { onSelect(PremiumTab.SETTINGS) }
+            DockItem("Клавиатура", Icons.Default.Dialpad, selected == PremiumTab.KEYPAD, modifier = Modifier.weight(1f)) { onSelect(PremiumTab.KEYPAD) }
+            DockItem("Настройки", Icons.Default.Settings, selected == PremiumTab.SETTINGS, modifier = Modifier.weight(1f)) { onSelect(PremiumTab.SETTINGS) }
         }
     }
 }
@@ -757,10 +750,11 @@ private fun DockItem(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
-        modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 7.dp),
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
