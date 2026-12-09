@@ -1,0 +1,20 @@
+# Feature implementation status
+
+| Feature | Project status | Requires device/carrier verification |
+|---|---|---|
+| Default dialer role and dial intent | Implemented | Yes |
+| Telecom in-call service | Implemented | Yes |
+| Outgoing calls through TelecomManager | Implemented | Yes |
+| Incoming and ongoing call UI | Implemented | Yes |
+| Contacts list and search | Implemented | Yes |
+| Add/edit/delete contacts | Implemented | Yes |
+| Favorite contacts | Implemented | Yes |
+| Call history and filters | Implemented | Yes |
+| Call history deletion | Implemented with permission check | Yes |
+| Multi-SIM choice and saved preference | Implemented using available call-capable phone accounts | Yes |
+| Number block list | Local storage implemented | Yes; Android call-screening role must be granted |
+| Bluetooth audio | Uses system telecom audio routing | Yes |
+| Call waveform | Decorative animation, not audio analysis | No audio capture is attempted |
+| Live call captions | Not implemented | Needs a separate feasibility review |
+
+“Implemented” means code is present. It is not a claim that the feature has already passed testing on a physical Samsung device.
