@@ -1,12 +1,13 @@
 Chunk checksums:
 669c3550ff4caff66407e044975323472e5f66dbee0db608e77ccb3c01257583  .rophone_source_01
-c2efbae7e70574831c3c4348ebb31ae11d7f8f01b5a46aeff3e60eaab3b18bf5  .rophone_source_02
+f7cf5e1b0022e66f3586205862da6fbb643aeaf6ddc1da055e24fbdc684afe1e  .rophone_source_02
 f48a3e6db06b21b8eb930e276b3ceff5b67bd178fde65568958e3cfe55126769  .rophone_source_03
 4988189880c34be658fdd55ec4813e3a93e02bb708ab5f18b6a082759ad8625a  .rophone_source_04
 b4324b705d9ea1a0ab9c24c6f1cc5e5f4e80d15c4cb9ef916383a82b746d5b56  .rophone_source_05
 3187f07247b763b0b3a37d6469ddd6299ebac9c3a5c4e0f610d0748a675e674b  .rophone_source_06
-Encoded byte count: 45308
-Decoded byte count: 33980
+Encoded byte count: 44786
+base64: error: invalid input
+Decoded byte count: 30720
 xz: /tmp/rophone-source.tar.xz: Compressed data is corrupt
 xz_result=1
 xz: (stdin): Compressed data is corrupt
