@@ -1,0 +1,69 @@
+name: Bootstrap ROPhone source and build APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  bootstrap-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 17 compile SDK
+        run: sdkmanager "platforms;android-37"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Expand source tree and publish it to the repository
+        run: |
+          set -euo pipefail
+          cat .rophone_source_* | base64 -d > /tmp/rophone-source.tar.xz
+          tar -xJf /tmp/rophone-source.tar.xz -C .
+          rm -f .rophone_source_* .github/workflows/bootstrap.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Import ROPhone native Android source tree [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Run unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Build installable debug APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Build optimized release APK
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Publish APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rophone-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
