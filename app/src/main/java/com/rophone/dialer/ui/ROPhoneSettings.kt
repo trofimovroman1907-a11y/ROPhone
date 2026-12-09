@@ -50,6 +50,7 @@ fun ROPhoneSettings(
     isCallScreeningApp: Boolean,
     isDefaultDialer: Boolean = false,
     onRequestDialerRole: () -> Unit = {},
+    onRequestPermissions: () -> Unit = {},
     blockedNumbers: List<String>,
     showBlockList: Boolean,
     onShowBlockList: (Boolean) -> Unit,
@@ -81,6 +82,15 @@ fun ROPhoneSettings(
                 Button(onClick = onRequestDialerRole, enabled = !isDefaultDialer) {
                     Text(if (isDefaultDialer) "Уже назначено" else "Назначить ROPhone")
                 }
+            }
+
+            SettingsCard(title = "Разрешения", icon = { Icon(Icons.Default.Security, null) }) {
+                Text(
+                    "Разрешения можно выдать сейчас или позже. Они нужны для чтения и изменения контактов, выбора SIM-карты и совершения звонков.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onRequestPermissions) { Text("Выдать разрешения") }
             }
 
             SettingsCard(title = "Оформление", icon = { Icon(Icons.Default.Tune, null) }) {
