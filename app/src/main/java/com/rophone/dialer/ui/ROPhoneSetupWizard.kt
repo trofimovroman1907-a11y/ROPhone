@@ -44,6 +44,7 @@ fun ROPhoneSetupWizard(
     onStageChange: (Int) -> Unit,
     onRequestPermissions: () -> Unit,
     onRequestDialerRole: () -> Unit,
+    onSkip: () -> Unit,
     onComplete: () -> Unit
 ) {
     Column(
@@ -51,7 +52,14 @@ fun ROPhoneSetupWizard(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Text("ROPHONE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("ROPHONE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                TextButton(onClick = onSkip) { Text("Пропустить", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 repeat(4) { index ->
@@ -130,7 +138,10 @@ fun ROPhoneSetupWizard(
                         Text("Всё готово", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "ROPhone назначен приложением телефона. Теперь можно пользоваться собственным экраном вызова и историей звонков.",
+                            if (isDefaultDialer)
+                                "ROPhone назначен приложением телефона. Теперь можно пользоваться собственным экраном вызова и историей звонков."
+                            else
+                                "Настройка завершена. ROPhone уже можно использовать; назначить его приложением телефона можно позже в настройках.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

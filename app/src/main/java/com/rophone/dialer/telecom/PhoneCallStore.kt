@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 object PhoneCallStore {
     private val _currentCall = MutableStateFlow<Call?>(null)
     val currentCall = _currentCall.asStateFlow()
+    private val callUiRevision = CallUiRevision()
+    val callRevision = callUiRevision.updates
 
     @Volatile
     private var service: InCallService? = null
@@ -22,6 +24,7 @@ object PhoneCallStore {
 
     fun update(call: Call?) {
         _currentCall.value = call
+        callUiRevision.notifyChanged()
     }
 
     fun setMuted(muted: Boolean) {

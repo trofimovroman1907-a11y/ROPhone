@@ -138,10 +138,7 @@ fun ROPhoneRoot(
     val allPermissionsGranted = hasContacts && hasWriteContacts && hasPhoneState && hasCallPermission
 
     LaunchedEffect(isDefaultDialer, setupComplete, setupStage) {
-        if (setupComplete && !isDefaultDialer) {
-            setupComplete = false
-            setupStage = 1
-        } else if (isDefaultDialer && !setupComplete && setupStage == 1) {
+        if (isDefaultDialer && !setupComplete && setupStage == 1) {
             setupStage = 2
         }
     }
@@ -163,6 +160,11 @@ fun ROPhoneRoot(
                 onStageChange = { setupStage = it },
                 onRequestPermissions = onRequestPermissions,
                 onRequestDialerRole = onRequestDialerRole,
+                onSkip = {
+                    context.getSharedPreferences("rophone_setup", android.content.Context.MODE_PRIVATE)
+                        .edit().putBoolean("setup_complete", true).apply()
+                    setupComplete = true
+                },
                 onComplete = {
                     context.getSharedPreferences("rophone_setup", android.content.Context.MODE_PRIVATE)
                         .edit().putBoolean("setup_complete", true).apply()
@@ -170,11 +172,14 @@ fun ROPhoneRoot(
                 }
             )
         } else {
-            PhoneHomeScreen(
+            PremiumPhoneHomeScreen(
                 repository = repository,
                 refreshKey = refreshKey,
                 initialDialNumber = initialDialNumber,
                 isCallScreeningApp = isCallScreeningApp,
+                isDefaultDialer = isDefaultDialer,
+                onRequestPermissions = onRequestPermissions,
+                onRequestDialerRole = onRequestDialerRole,
                 themeMode = repository.themeMode(),
                 onThemeModeChange = repository::setThemeMode,
                 onRequestScreeningRole = onRequestScreeningRole
@@ -725,7 +730,11 @@ private fun ContactEditorDialog(
 }
 
 @Composable
-private fun ContactAvatar(name: String, photoUri: String?) {
+internal fun ContactAvatar(
+    name: String,
+    photoUri: String?,
+    avatarSize: androidx.compose.ui.unit.Dp = 46.dp
+) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(initialValue = null, photoUri) {
         value = if (photoUri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
@@ -735,9 +744,9 @@ private fun ContactAvatar(name: String, photoUri: String?) {
         }
     }
     if (bitmap != null) {
-        Image(bitmap!!.asImageBitmap(), contentDescription = "Фото $name", modifier = Modifier.size(46.dp).clip(CircleShape))
+        Image(bitmap!!.asImageBitmap(), contentDescription = "Фото $name", modifier = Modifier.size(avatarSize).clip(CircleShape))
     } else {
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(46.dp)) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.size(avatarSize)) {
             Box(contentAlignment = Alignment.Center) {
                 Text(name.firstOrNull()?.uppercase() ?: "?", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
